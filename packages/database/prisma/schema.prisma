@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CITIZEN
+  ADMIN
+  OFFICER
+}
+
+enum RequestStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+  REOPENED
+}
+
+enum RequestPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         UserRole  @default(CITIZEN)
+  emailVerifiedAt DateTime?
+  requests     CivicRequest[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([role])
+}
+
+model Category {
+  id          String         @id @default(cuid())
+  name        String         @unique
+  description String?
+  isActive    Boolean        @default(true)
+  requests    CivicRequest[]
+  createdAt   DateTime       @default(now())
+}
+
+model CivicRequest {
+  id          String          @id @default(cuid())
+  referenceId String          @unique
+  title       String
+  description String
+  priority    RequestPriority @default(MEDIUM)
+  status      RequestStatus   @default(SUBMITTED)
+  citizenId   String
+  citizen     User            @relation(fields: [citizenId], references: [id])
+  categoryId  String
+  category    Category        @relation(fields: [categoryId], references: [id])
+  locationText String?
+  attachments Attachment[]
+  statusEvents StatusEvent[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([citizenId, createdAt])
+  @@index([status, priority])
+  @@index([categoryId])
+}
+
+model Attachment {
+  id          String       @id @default(cuid())
+  requestId   String
+  request     CivicRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  storageKey  String       @unique
+  contentType String
+  sizeBytes   Int
+  createdAt   DateTime     @default(now())
+}
+
+model StatusEvent {
+  id          String       @id @default(cuid())
+  requestId   String
+  request     CivicRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fromStatus  RequestStatus?
+  toStatus    RequestStatus
+  actorId     String
+  note        String?
+  createdAt   DateTime     @default(now())
+
+  @@index([requestId, createdAt])
+}
